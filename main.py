@@ -27,6 +27,7 @@ from watchfiles import awatch  # Встроено в uvicorn[standard]
 
 
 from utils import get_context_list, get_runtime_context
+from pipeline_api import create_pipeline_router
 
 from cartageddon.pipeline import Pipeline
 from cartageddon.schema import OpenCartSchema
@@ -35,13 +36,25 @@ from cartageddon.schema import OpenCartSchema
 log_file = Path("/logs/app.log")
 
 logging.basicConfig(level=logging.DEBUG)
+for logger_name in ("boto3", "botocore", "urllib3.connectionpool"):
+    logging.getLogger(logger_name).setLevel(logging.WARNING)
 
 pipeline_formatter = logging.Formatter("%(asctime)s [%(name)s] [%(levelname)s] %(message)s")
 file_handler = logging.FileHandler(log_file, encoding="utf-8")
 file_handler.setFormatter(pipeline_formatter)
 file_handler.setLevel(logging.DEBUG)
 
-WHITELISTED_LOGGERS = ("PIPELINE", "ARTIFACT", "EXTRACT", "DEDUP", "JOIN", "INTEGRITY", "LOAD_S3", "LOAD_DB")
+WHITELISTED_LOGGERS = (
+    "PIPELINE",
+    "ARTIFACT",
+    "EXTRACT",
+    "DEDUP",
+    "REDUCE"
+    "JOIN",
+    "INTEGRITY",
+    "LOAD_S3",
+    "LOAD_DB"
+)
 
 for logger_name in WHITELISTED_LOGGERS:
     logger = logging.getLogger(logger_name)
@@ -54,6 +67,7 @@ for logger_name in WHITELISTED_LOGGERS:
 
 app = FastAPI(title="Parquet Viewer")
 app.include_router(infra_router)
+app.include_router(create_pipeline_router(Pipeline))
 app.state.current_context = "sample"
 
 origins = [
