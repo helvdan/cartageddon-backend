@@ -27,9 +27,16 @@ def s3_client(ctx):
 
 
 def get_s3_state(ctx):
-    with s3_client(ctx) as client:
-        result = client.list_objects_v2(Bucket=ctx.aws_bucket_name, MaxKeys=1)
-        return "filled" if result.get("Contents") else "empty"
+    from botocore.exceptions import ConnectionError as BotocoreConnectionError
+    from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
+
+    try:
+        with s3_client(ctx) as client:
+            result = client.list_objects_v2(Bucket=ctx.aws_bucket_name, MaxKeys=1)
+    except (BotocoreConnectionError, ConnectionClosedError, ReadTimeoutError):
+        return "disconnected"
+
+    return "filled" if result.get("Contents") else "empty"
 
 
 def clear_s3_objects(ctx):

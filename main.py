@@ -36,6 +36,8 @@ from cartageddon.schema import OpenCartSchema
 log_file = Path("/logs/app.log")
 
 logging.basicConfig(level=logging.DEBUG)
+for logger_name in ("boto3", "botocore", "urllib3.connectionpool"):
+    logging.getLogger(logger_name).setLevel(logging.WARNING)
 
 pipeline_formatter = logging.Formatter("%(asctime)s [%(name)s] [%(levelname)s] %(message)s")
 file_handler = logging.FileHandler(log_file, encoding="utf-8")

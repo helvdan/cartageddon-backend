@@ -2,6 +2,7 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+from botocore.exceptions import ConnectionClosedError, ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError
 from fastapi import HTTPException, WebSocketDisconnect
 
 from infra.s3 import clear_s3_objects, get_s3_state
@@ -46,6 +47,14 @@ class S3Tests(unittest.TestCase):
     def test_empty_bucket(self):
         self.client.list_objects_v2.return_value = {"KeyCount": 0}
         self.assertEqual(get_s3_state(self.ctx), "empty")
+
+    def test_connection_failures_report_disconnected_and_close_client(self):
+        for error_type in (EndpointConnectionError, ConnectTimeoutError, ConnectionClosedError, ReadTimeoutError):
+            with self.subTest(error_type=error_type):
+                self.client.close.reset_mock()
+                self.client.list_objects_v2.side_effect = error_type(endpoint_url="http://storage.example:9000")
+                self.assertEqual(get_s3_state(self.ctx), "disconnected")
+                self.client.close.assert_called_once()
 
     def test_access_failure_is_not_empty_and_client_is_closed(self):
         self.client.list_objects_v2.side_effect = OSError("access denied")
@@ -105,7 +114,7 @@ class S3ApiTests(unittest.IsolatedAsyncioTestCase):
         return messages[0]
 
     async def test_websocket_reports_bucket_states(self):
-        for state in ("empty", "filled"):
+        for state in ("empty", "filled", "disconnected"):
             self.assertEqual(await self.websocket_state(state), {"state": state})
 
     async def test_websocket_reports_missing_bucket_or_failed_access_as_disconnected(self):
